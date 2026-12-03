@@ -76,3 +76,11 @@ File `contoh_sintaks_salah.dsl` (titik koma hilang di baris 1) langsung ditolak 
 2. Di kedua pendekatan, pembagian kerjanya sama: parser menjamin **bentuk**, pengecekan **makna** (tipe dan scope) dilakukan setelah pohon jadi.
 3. Perbedaan paling terasa ada di salah sintaks: Tree-sitter toleran dan tetap memberi pohon, Lark tegas dan menolak.
 4. Keterbatasan DSL kami: tidak ada objek, atribut, fungsi, dan scope bersarang, jadi error seperti `order.id` tidak bisa dibandingkan. Sebaliknya, checker No.3 hanya mencakup 6 aturan dan tidak menangani Python secara umum.
+
+### Catatan: baris 88 jadi dua temuan di No.3, tapi satu temuan di DSL
+
+Di `order_app.py`, `return "Total: " + total` (baris 88) melanggar dua hal sekaligus: operator `+` antara `str` dan `float` (R4), dan hasilnya `str` padahal fungsi dideklarasikan `-> float` (R5). Checker No.3 tetap menganggap hasil `str + sesuatu` bertipe `str`, jadi R5 ikut muncul di baris yang sama. Hasilnya dua temuan.
+
+Di checker DSL, begitu sebuah operator error, tipe ekspresinya dianggap tidak diketahui (`None`) dan pengecekan kecocokan dengan deklarasi dilewati. Tujuannya supaya satu kesalahan tidak dilaporkan dua kali. Kami mengujinya di `contoh_baris88.dsl` (`float hasil = label + total;`) dan hanya mendapat satu temuan, yaitu error operator.
+
+Ini perbedaan desain, bukan salah satu checker yang keliru. Checker No.3 lebih banyak melaporkan, checker DSL lebih sedikit tetapi tidak menumpuk. Selain itu, R5 di DSL tidak persis sama dengan R5 di Python: DSL tidak punya `return`, jadi padanannya hanya "nilai tidak cocok dengan deklarasi" (`int jumlah = total * 2;`).
