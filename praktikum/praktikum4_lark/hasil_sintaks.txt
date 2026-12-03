@@ -1,0 +1,4 @@
+SYNTAX ERROR (ditolak parser Lark) baris 2, kolom 1:
+float price = 7500000;
+^
+

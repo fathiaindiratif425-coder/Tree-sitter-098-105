@@ -1,0 +1,32 @@
+// Grammar DSL sederhana (EBNF gaya Lark) untuk mengecek tipe numerik int/float
+start: statement+
+
+?statement: decl
+          | assign
+
+decl:   TYPE NAME "=" expr ";"
+assign: NAME "=" expr ";"
+
+?expr: sum
+?sum: product
+    | sum "+" product   -> add
+    | sum "-" product   -> sub
+?product: atom
+    | product "*" atom  -> mul
+    | product "/" atom  -> div
+?atom: INT              -> int_lit
+     | FLOAT            -> float_lit
+     | STRING           -> str_lit
+     | NAME             -> var
+     | "(" expr ")"
+
+TYPE.2:  /(int|float|str)\b/
+FLOAT.2: /\d+\.\d+/
+INT:     /\d+/
+STRING:  /"[^"]*"/
+NAME:    /[A-Za-z_][A-Za-z0-9_]*/
+
+COMMENT: /#[^\n]*/
+%import common.WS
+%ignore WS
+%ignore COMMENT
