@@ -1,0 +1,8 @@
+BARIS KOL  PESAN
+8     1    TypeError: 'tax_rate' dideklarasikan float, tetapi nilainya str
+11    1    TypeError: 'counter' bertipe int, tetapi diberi nilai float
+13    15   TypeError: operator + antara str dan float
+14    29   NameError: 'order_status' belum didefinisikan
+15    1    TypeError: 'jumlah' dideklarasikan int, tetapi nilainya float
+
+Total temuan: 5

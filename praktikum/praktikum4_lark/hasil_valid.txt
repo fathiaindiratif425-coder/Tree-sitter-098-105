@@ -1,0 +1,30 @@
+start
+  decl
+    int
+    quantity
+    int_lit	2
+  decl
+    float
+    price
+    int_lit	7500000
+  decl
+    float
+    total
+    float_lit	0.0
+  assign
+    total
+    add
+      var	total
+      mul
+        var	price
+        var	quantity
+  decl
+    float
+    tax
+    mul
+      var	total
+      float_lit	0.11
+
+BARIS KOL  PESAN
+
+Total temuan: 0
