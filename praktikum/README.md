@@ -21,4 +21,8 @@ Dokumen yang dikumpulkan: `dokumen_final.md`
     mypy --check-untyped-defs praktikum/order_app.py
     cd praktikum/praktikum4_lark && python checker_lark.py contoh_order.dsl
 
-Cara menjalankan `analyzer/checker.py`: (ISI: Bunga, sesuai kodenya)
+Cara menjalankan `analyzer/checker.py` (dari root repo, venv aktif; harus dari root karena `symbols.py` membaca `praktikum/order_app.py` secara relatif):
+
+    python praktikum/analyzer/checker.py
+
+Hasil yang diharapkan: 7 temuan (aturan R1-R6), diakhiri `Total temuan: 7`.
