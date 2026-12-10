@@ -1,36 +1,37 @@
 # Laporan Praktikum: Tree-sitter, Code Analyzer, dan Lark pada Aplikasi Manajemen Order
 
 **Disusun oleh:**
+
 - Ivanka Bunga Aulia (NIM 251524105)
 - Fathia Indira Salsabila (NIM 251524098)
 
 D4 Teknik Informatika, Kelas 2D, Politeknik Negeri Bandung
 
----
-
+# Praktikum 1-2: Parse Tree Aplikasi Manajemen Order
 
 ## 1. Jenis error pada source code
 
-Kode lolos pengecekan sintaks (has_error = False, tidak ada node ERROR atau MISSING). Semua error bersifat semantik (tipe dan scope), sehingga tidak terdeteksi oleh parser.
+Saat dicek, kode ini tidak punya error sintaks (has_error = False, tidak ada node ERROR atau MISSING). Error yang ada semuanya error semantik (tipe dan scope), jadi tidak terdeteksi oleh parser.
 
-| No | Baris | Kode | Jenis error | Penjelasan |
-| --- | --- | --- | --- | --- |
-| 1 | 52 | `order.calculate_tax("0.11")` | TypeError | Argumen bertipe str, parameter `tax_rate` bertipe float. Error langsung saat main() dijalankan. |
-| 2 | 58 | `order.id` | AttributeError | Kelas Order tidak punya atribut `id`. Muncul bila find_order() dipanggil. |
-| 3 | 73 | `order_status` | NameError | Variabel tidak pernah didefinisikan. Muncul bila generate_report() dipanggil. |
-| 4 | 83 | `product.quantity` | AttributeError | Kelas Product tidak punya atribut `quantity`. Muncul bila calculate_bulk_price() dipanggil. |
-| 5 | 88 | `"Total: " + total` | TypeError | Penjumlahan str dengan angka. Tipe return juga tidak sesuai anotasi float. |
+| No  | Baris | Kode                          | Jenis error    | Penjelasan                                                                                      |
+|-----|-------|-------------------------------|----------------|-------------------------------------------------------------------------------------------------|
+| 1   | 52    | `order.calculate_tax("0.11")` | TypeError      | Argumen bertipe str, parameter `tax_rate` bertipe float. Error langsung saat main() dijalankan. |
+| 2   | 58    | `order.id`                    | AttributeError | Kelas Order tidak punya atribut `id`. Muncul bila find_order() dipanggil.                       |
+| 3   | 73    | `order_status`                | NameError      | Variabel tidak pernah didefinisikan. Muncul bila generate_report() dipanggil.                   |
+| 4   | 83    | `product.quantity`            | AttributeError | Kelas Product tidak punya atribut `quantity`. Muncul bila calculate_bulk_price() dipanggil.     |
+| 5   | 88    | `"Total: " + total`           | TypeError      | Penjumlahan str dengan angka. Tipe return juga tidak sesuai anotasi float.                      |
 
-Catatan: baris 86 mengurangi discount sebagai nominal, padahal apply_discount memakai persen (kemungkinan kesalahan logika).
+Catatan: di baris 86 discount dikurangkan langsung sebagai nominal, padahal di apply_discount discount dihitung sebagai persen. Kemungkinan ini kesalahan logika.
 
 ## 2. CST dari Tree-sitter
 
 ### 2.1 Hasil parse (potongan class Product)
 
-Potongan di bawah adalah baris 1-25 dari `hasil_cst.txt`, yaitu bagian awal
-`class Product` sampai assignment pertama di `__init__`. Pohon ini menampilkan
-named node beserta posisi [baris:kolom] dan nama field (`name`, `parameters`,
-`body`, `left`, `object`, `type`).
+![](gambar_laporan/media/rId22.png)
+
+Gambar 1. Hasil parse tree Tree-sitter (bagian awal)
+
+Potongan di bawah adalah baris 1-25 dari `hasil_cst.txt`, yaitu bagian awal `class Product` sampai assignment pertama di `__init__`. Pohon ini menampilkan named node beserta posisi \[baris:kolom\] dan nama field (`name`, `parameters`, `body`, `left`, `object`, `type`).
 
     module [1:0]
       class_definition [1:0]
@@ -58,43 +59,38 @@ named node beserta posisi [baris:kolom] dan nama field (`name`, `parameters`,
                   left: attribute [3:8]
                     object: identifier [3:8]
 
-Struktur utamanya: `module` -> `class_definition` -> `block` ->
-`function_definition` (`__init__`) -> `parameters` dan `block` (isi method).
-Parameter `self` berupa `identifier` biasa, sedangkan `product_id: int`,
-`name: str`, dan `price: float` dibungkus `typed_parameter` yang berisi
-`identifier` dan field `type`.
+Struktur utamanya: `module` -\> `class_definition` -\> `block` -\> `function_definition` (`__init__`) -\> `parameters` dan `block` (isi method). Parameter `self` berupa `identifier` biasa, sedangkan `product_id: int`, `name: str`, dan `price: float` dibungkus `typed_parameter` yang berisi `identifier` dan field `type`.
 
 ### 2.2 Perbandingan dengan pohon tulisan tangan
 
+![](gambar_laporan/media/image3.jpeg)
+
+Gambar 2. Pohon tulisan tangan \_\_init\_\_ Product. Hanya assignment self.name yang digambar; self.product_id dan self.price polanya sama.
+
 **Yang sama**
-- Hierarki inti sama: class -> method -> parameter -> body.
-- Urutan dan kedalaman node bernama sama: `class_definition`,
-  `function_definition`, `parameters`, `assignment`, `attribute`.
+
+- Hierarki inti sama: class -\> method -\> parameter -\> body.
+- Urutan node bernama sama: `class_definition`, `function_definition`, `parameters`, `assignment`, `attribute`.
 
 **Yang berbeda**
-- **Node anonim (token literal)**: CST tree-sitter menyimpan token sintaks
-  seperti `class`, `def`, `(`, `)`, `,`, `:`, `=`, dan `.` sebagai child
-  (terlihat di hasil_param.txt). Pohon tulisan tangan biasanya membuangnya
-  karena tidak membawa makna.
-- **Field**: tree-sitter memberi label pada child (`name:`, `parameters:`,
-  `body:`, `left:`, `object:`, `type:`), sehingga peran tiap anak jelas.
-  Pada pohon tulisan tangan, peran hanya terlihat dari posisi.
-- **Node `block`**: tree-sitter membungkus isi class dan fungsi dalam `block`.
-  Di pohon tulisan tangan, statement biasanya langsung jadi anak
-  fungsi/class.
-- **Node pembungkus**: ada `expression_statement` di atas `assignment`, dan
-  `type` di atas `identifier` pada anotasi tipe. Ini tidak muncul di pohon
-  tulisan tangan.
-- **Posisi**: setiap node punya koordinat [baris:kolom], sedangkan pohon
-  tulisan tangan tidak.
+
+- **Node anonim (token literal)**: CST Tree-sitter juga menyimpan token seperti `class`, `def`, `(`, `)`, `,`, `:`, `=`, dan `.` sebagai child (bisa dilihat di hasil_param.txt). Di pohon tulisan tangan, token ini biasanya tidak ditulis karena tidak punya makna sendiri.
+- **Field**: Tree-sitter memberi label pada child (`name:`, `parameters:`, `body:`, `left:`, `object:`, `type:`), jadi peran tiap anak langsung kelihatan. Di pohon tulisan tangan, perannya hanya bisa dilihat dari posisinya.
+- **Node** `block`: tree-sitter membungkus isi class dan fungsi dalam `block`. Di pohon tulisan tangan, statement biasanya langsung jadi anak fungsi/class.
+- **Node pembungkus**: ada `expression_statement` di atas `assignment`, dan `type` di atas `identifier` pada anotasi tipe. Ini tidak muncul di pohon tulisan tangan.
+- **Posisi**: setiap node punya koordinat \[baris:kolom\], sedangkan pohon tulisan tangan tidak.
 
 ### 2.3 Derivasi parameter objek
 
-**a) Parameter `__init__` milik Product**
+![](gambar_laporan/media/rId27.png)
+
+Gambar 3. Derivasi parameter
+
+**a) Parameter** `__init__` **milik Product**
 
 Kode: `def __init__(self, product_id: int, name: str, price: float):`
 
-Derivasi level demi level (-> berarti "diturunkan menjadi"):
+Derivasi level demi level (-\> berarti “diturunkan menjadi”):
 
     function_definition
       -> 'def'  name:identifier  parameters:parameters  ':'  body:block
@@ -136,7 +132,7 @@ Pohon hasil akhir (dari `hasil_param.txt`):
           identifier  'float'
       )  ')'
 
-**b) Pemanggilan `Product(101, "Laptop", 7500000)` (baris 94)**
+**b) Pemanggilan** `Product(101, "Laptop", 7500000)` **(baris 94)**
 
 Derivasi level demi level:
 
@@ -167,226 +163,308 @@ Pohon hasil akhir (dari `hasil_param.txt`):
 
 **Perbandingan keduanya**
 
-- Parameter formal memakai `typed_parameter` (ada nama dan tipe), sedangkan
-  argumen aktual hanya berupa nilai (`integer`, `string`) tanpa nama atau tipe.
+- Parameter formal memakai `typed_parameter` (ada nama dan tipe), sedangkan argumen aktual hanya berupa nilai (`integer`, `string`) tanpa nama atau tipe.
 - Kedua daftar sama-sama dibuka `(`, dipisah `,`, dan ditutup `)`.
-- Jumlahnya cocok: 3 parameter setelah `self` dan 3 argumen. Urutan tipenya
-  juga sesuai (`int` -> `101`, `str` -> `"Laptop"`, `float` -> `7500000`;
-  integer boleh dipakai untuk parameter float).
-- Tree-sitter tidak mengecek kecocokan jumlah dan tipe argumen dengan
-  parameter. Itu tugas analisis semantik, bukan parser.
+- Jumlahnya cocok: 3 parameter setelah `self` dan 3 argumen. Urutan tipenya juga sesuai (`int` -\> `101`, `str` -\> `"Laptop"`, `float` -\> `7500000`; integer boleh dipakai untuk parameter float).
+- Tree-sitter tidak mengecek kecocokan jumlah dan tipe argumen dengan parameter. Itu tugas analisis semantik, bukan parser.
 
-## 3. Tahapan code analyzer Python mengidentifikasi error dari CST
+# Praktikum 3: Code Analyzer Python Mengidentifikasi Error dari CST
 
-### 3.1 Gambaran singkat
+## 3.1 Gambaran singkat
 
-Dari praktikum 1 dan 2 kami tahu bahwa Tree-sitter hanya mengecek **bentuk** kode (sintaks). Hasil parse `order_app.py` menunjukkan `has_error: False`, artinya kodenya dianggap valid walaupun sebenarnya akan error kalau dijalankan. Jadi semua error di aplikasi manajemen order ini adalah error **semantik** (tipe, nama, dan atribut), yang baru bisa ketahuan kalau ada analyzer yang membaca makna dari CST-nya.
+Dari praktikum 1 dan 2, kami jadi tahu bahwa Tree-sitter hanya mengecek **bentuk** kode (sintaks). Hasil parse `order_app.py` menunjukkan `has_error: False`, artinya kode dianggap valid padahal akan error kalau dijalankan. Jadi error di aplikasi ini adalah error **semantik** (tipe, nama, dan atribut), yang baru bisa ketahuan kalau CST-nya diperiksa lagi oleh analyzer.
 
 Untuk bagian ini kami memakai dua cara:
-1. **Analyzer Python yang sudah jadi**: `pyflakes` dan `mypy`.
-2. **Checker buatan sendiri** di atas CST Tree-sitter (`symbols.py` dan `checker.py`), supaya kami paham bagaimana analyzer bekerja dari dalam.
 
-### 3.2 Hasil analyzer yang sudah jadi
+1.  **Analyzer Python yang sudah jadi**: `pyflakes` dan `mypy`.
+2.  **Checker buatan sendiri** di atas CST Tree-sitter (`symbols.py` dan `checker.py`), supaya kami paham bagaimana analyzer bekerja dari dalam.
 
-| Tool | Temuan |
-| --- | --- |
-| pyflakes | Baris 73: `undefined name 'order_status'` |
-| mypy | Baris 11 (`items` butuh anotasi tipe), baris 52 (argumen `str` padahal butuh `float`), baris 86 (variabel `int` jadi `float`), baris 88 (operator `+` antara `str` dan `int`) |
-| mypy `--check-untyped-defs` | Semua temuan mypy di atas, ditambah baris 73 (`Name "order_status" is not defined`) |
+## 3.2 Hasil analyzer yang sudah jadi
 
-Ada dua hal yang kami perhatikan:
+| Tool                        | Temuan                                                                                                                                                                        |
+|-----------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| pyflakes                    | Baris 73: `undefined name 'order_status'`                                                                                                                                     |
+| mypy                        | Baris 11 (`items` butuh anotasi tipe), baris 52 (argumen `str` padahal butuh `float`), baris 86 (variabel `int` jadi `float`), baris 88 (operator `+` antara `str` dan `int`) |
+| mypy `--check-untyped-defs` | Semua temuan mypy di atas, ditambah baris 73 (`Name "order_status" is not defined`)                                                                                           |
+
+Ada dua hal yang kami temukan:
+
 - `mypy` biasa tidak menemukan `order_status`, tetapi dengan `--check-untyped-defs` baru ketemu. Penyebabnya, `generate_report` tidak punya anotasi tipe, jadi mypy secara default melewati isi fungsi itu.
 - Tidak ada satu pun tool jadi yang menemukan `order.id` (baris 58) dan `product.quantity` (baris 83), padahal atribut itu memang tidak ada di class `Order` maupun `Product`.
 
-### 3.3 Tahapan analyzer mengidentifikasi error dari CST
+## 3.3 Tahapan analyzer mengidentifikasi error dari CST
 
-Alur checker kami ada enam tahap. Berikut penjelasan tiap tahap, beserta di kode mana tahap itu dikerjakan.
+Checker kami bekerja dalam enam tahap. Berikut penjelasan tiap tahapnya.
 
 **Tahap 1: Traversal CST.** Analyzer menelusuri pohon dari `module` ke bawah dengan DFS (fungsi `walk()` di `symbols.py`). Sambil menelusuri, ia hanya memperhatikan node yang penting: `class_definition`, `function_definition`, `assignment`, `call`, `attribute`, `binary_operator`, dan `return_statement`.
 
-**Tahap 2: Membangun symbol table.** Fungsi `bangun_symbols()` membuat "buku catatan" berisi: nama class beserta atributnya, method beserta parameter dan tipenya, dan fungsi biasa beserta tipe kembaliannya. Atribut class diambil dari assignment `self.x = ...` di dalam `__init__`. Contoh hasilnya, `Order` punya atribut `customer: str`, `items: list`, dan `total: float`. Parameter diambil dari node `typed_parameter`, misalnya `price: float` dibaca sebagai nama `price` dengan tipe `float`.
+**Tahap 2: Membangun symbol table.** Fungsi `bangun_symbols()` membuat symbol table berisi: nama class beserta atributnya, method beserta parameter dan tipenya, dan fungsi biasa beserta tipe kembaliannya. Atribut class diambil dari assignment `self.x = ...` di dalam `__init__`. Contoh hasilnya, `Order` punya atribut `customer: str`, `items: list`, dan `total: float`. Parameter diambil dari node `typed_parameter`, misalnya `price: float` dibaca sebagai nama `price` dengan tipe `float`.
 
 **Tahap 3: Resolusi nama.** Setiap node `identifier` yang dipakai dicek ada atau tidak di scope fungsi tersebut (parameter, variabel lokal, nama class, nama fungsi, atau builtin). Kalau tidak ada, itu undefined name. Ini yang menangkap `order_status` di baris 73. Variabel itu dipakai di `generate_report`, tetapi tidak pernah dibuat di fungsi itu maupun di luarnya (aturan R1).
 
 **Tahap 4: Resolusi atribut.** Untuk node `attribute` seperti `order.id`, analyzer mencari tahu dulu tipe objeknya, lalu mengecek atributnya ada di symbol table class itu atau tidak. Kalau tipe objek diketahui (misalnya `self` di dalam class `Order`) dan atributnya tidak ada, itu `AttributeError` pasti. Kalau tipe objek tidak diketahui, checker hanya memberi **peringatan** (aturan R2). Ini yang terjadi pada `order.id` dan `product.quantity`: keduanya adalah variabel dari perulangan `for`, sehingga tipenya tidak bisa dipastikan. Checker hanya bisa bilang bahwa `id` dan `quantity` bukan atribut di class mana pun, tanpa bisa membuktikan pasti.
 
 **Tahap 5: Pengecekan tipe.** Tahap ini memeriksa tiga hal.
+
 - *Argumen vs parameter (R3).* Pada `order.calculate_tax("0.11")`, argumennya node `string` (tipe `str`), sedangkan parameter `tax_rate` bertipe `float`. Tipe tidak cocok, jadi dilaporkan `TypeError`. Aturan kecocokannya: `int` boleh dipakai di tempat `float` (misalnya `7500000` untuk `price: float`), tetapi `str` tidak boleh.
-- *Operator `+` (R4).* Pada `"Total: " + total` di baris 88, sisi kiri `str` dan sisi kanan angka, jadi dilaporkan `TypeError`.
+- *Operator* `+` *(R4).* Pada `"Total: " + total` di baris 88, sisi kiri `str` dan sisi kanan angka, jadi dilaporkan `TypeError`.
 - *Tipe return (R5).* Fungsi `calculate_bulk_price` dideklarasikan `-> float`, tetapi `return` mengembalikan `str`, jadi dilaporkan tidak sesuai.
 
 **Tahap 6: Pelaporan.** Setiap temuan dicatat lewat fungsi `lapor()` dengan nomor baris dan kolom dari `node.start_point`, lalu diurutkan dan dicetak.
 
 Selain itu ada satu aturan tambahan (R6): di `calculate_bulk_price`, variabel `total` mulai dari `0` (tipe `int`), lalu di baris 86 diisi hasil pengurangan dengan `discount` yang bertipe `float`. Perubahan tipe ini dicatat sebagai type inconsistency.
 
-### 3.4 Node CST yang menjadi kunci deteksi tiap error
+## 3.4 Node CST yang menjadi kunci deteksi tiap error
 
-| Error | Baris | Node CST kunci | Tahap |
-| --- | --- | --- | --- |
-| `order_status` tidak terdefinisi | 73 | `identifier` yang tidak ada di scope fungsi | 3 |
-| `order.id` tidak ada atributnya | 58 | `attribute` (field `object` dan `attribute`) | 4 |
-| `product.quantity` tidak ada atributnya | 83 | `attribute` (field `object` dan `attribute`) | 4 |
-| `calculate_tax("0.11")` salah tipe | 52 | `call` > `argument_list` > `string` | 5 |
-| `"Total: " + total` | 88 | `binary_operator` dengan operator `+` | 5 |
-| Return `str`, deklarasi `float` | 88 | `return_statement` dibandingkan dengan field `return_type` di `function_definition` | 5 |
-| `total` berubah dari `int` ke `float` | 86 | `assignment` (field `left` dan `right`) | 5 |
+| Error                                   | Baris | Node CST kunci                                                                      | Tahap |
+|-----------------------------------------|-------|-------------------------------------------------------------------------------------|-------|
+| `order_status` tidak terdefinisi        | 73    | `identifier` yang tidak ada di scope fungsi                                         | 3     |
+| `order.id` tidak ada atributnya         | 58    | `attribute` (field `object` dan `attribute`)                                        | 4     |
+| `product.quantity` tidak ada atributnya | 83    | `attribute` (field `object` dan `attribute`)                                        | 4     |
+| `calculate_tax("0.11")` salah tipe      | 52    | `call` \> `argument_list` \> `string`                                               | 5     |
+| `"Total: " + total`                     | 88    | `binary_operator` dengan operator `+`                                               | 5     |
+| Return `str`, deklarasi `float`         | 88    | `return_statement` dibandingkan dengan field `return_type` di `function_definition` | 5     |
+| `total` berubah dari `int` ke `float`   | 86    | `assignment` (field `left` dan `right`)                                             | 5     |
 
-### 3.5 Hasil checker buatan sendiri
+## 3.5 Hasil checker buatan sendiri
 
-```
-BARIS KOL ATURAN PESAN
-52 34 R3 TypeError: argumen '"0.11"' bertipe str, parameter 'tax_rate' butuh float
-58 15 R2 PERINGATAN: 'order.id' - tipe 'order' tidak diketahui dan 'id' bukan atribut class mana pun
-73 26 R1 NameError: nama 'order_status' tidak didefinisikan di fungsi 'generate_report'
-83 33 R2 PERINGATAN: 'product.quantity' - tipe 'product' tidak diketahui dan 'quantity' bukan atribut class mana pun
-86 8 R6 variabel 'total' awalnya int lalu jadi float (type inconsistency)
-88 4 R5 return bertipe str, tetapi 'calculate_bulk_price' dideklarasikan -> float
-88 11 R4 TypeError: operator + antara str dan float
+![](gambar_laporan/media/rId37.png)
 
-Total temuan: 7
-```
+Gambar 4. Hasil code analyzer (checker)
 
-### 3.6 Perbandingan checker dengan pyflakes dan mypy
+    BARIS KOL ATURAN PESAN
+    52 34 R3 TypeError: argumen '"0.11"' bertipe str, parameter 'tax_rate' butuh float
+    58 15 R2 PERINGATAN: 'order.id' - tipe 'order' tidak diketahui dan 'id' bukan atribut class mana pun
+    73 26 R1 NameError: nama 'order_status' tidak didefinisikan di fungsi 'generate_report'
+    83 33 R2 PERINGATAN: 'product.quantity' - tipe 'product' tidak diketahui dan 'quantity' bukan atribut class mana pun
+    86 8 R6 variabel 'total' awalnya int lalu jadi float (type inconsistency)
+    88 4 R5 return bertipe str, tetapi 'calculate_bulk_price' dideklarasikan -> float
+    88 11 R4 TypeError: operator + antara str dan float
 
-| Error | pyflakes | mypy biasa | mypy `--check-untyped-defs` | Checker CST |
-| --- | --- | --- | --- | --- |
-| `"0.11"` ke parameter float (baris 52) | tidak | ya | ya | ya (R3) |
-| `order_status` (baris 73) | ya | tidak | ya | ya (R1) |
-| `order.id` (baris 58) | tidak | tidak | tidak | peringatan (R2) |
-| `product.quantity` (baris 83) | tidak | tidak | tidak | peringatan (R2) |
-| `str + angka` dan return type (baris 88) | tidak | ya | ya | ya (R4, R5) |
-| `int` jadi `float` (baris 86) | tidak | ya | ya | ya (R6) |
+    Total temuan: 7
 
-Hal-hal yang kami simpulkan dari perbandingan ini:
-1. `order.id` dan `product.quantity` hanya terdeteksi oleh checker kami, itu pun hanya sebagai peringatan. Tool jadi melewatkannya karena tipe variabel loop tidak diketahui. Ini kelebihan sekaligus keterbatasan checker kami: ia bisa menandai kemungkinan error, tetapi tidak bisa memastikannya.
-2. Pada baris 88, mypy menulis `str` dan `int`, sedangkan checker kami menulis `str` dan `float`. Perbedaannya karena mypy memakai tipe awal `total` (`int`, dari `total = 0`), sedangkan checker kami melacak bahwa pada baris 86 `total` sudah menjadi `float`.
-3. Checker kami hanya memiliki 6 aturan dan dibuat khusus untuk kode ini, jadi tidak selengkap pyflakes atau mypy. Tujuannya untuk memahami cara kerja analisis semantik, bukan menggantikan tool jadi.
-4. Ada satu kesalahan yang tidak ditangkap tool mana pun, yaitu kesalahan logika di `process_order`: diskon hanya diterapkan kalau `total > 100000`, dan pajak dihitung dari `total` awal, bukan dari harga setelah diskon. Hal seperti ini hanya bisa ditemukan dengan membaca kode atau menguji perilakunya.
+## 3.6 Perbandingan checker dengan pyflakes dan mypy
 
-### 3.7 Kesimpulan
+| Error                                    | pyflakes | mypy biasa | mypy `--check-untyped-defs` | Checker CST     |
+|------------------------------------------|----------|------------|-----------------------------|-----------------|
+| `"0.11"` ke parameter float (baris 52)   | tidak    | ya         | ya                          | ya (R3)         |
+| `order_status` (baris 73)                | ya       | tidak      | ya                          | ya (R1)         |
+| `order.id` (baris 58)                    | tidak    | tidak      | tidak                       | peringatan (R2) |
+| `product.quantity` (baris 83)            | tidak    | tidak      | tidak                       | peringatan (R2) |
+| `str + angka` dan return type (baris 88) | tidak    | ya         | ya                          | ya (R4, R5)     |
+| `int` jadi `float` (baris 86)            | tidak    | ya         | ya                          | ya (R6)         |
 
-Tree-sitter menghasilkan CST yang lengkap dan akurat soal struktur kode, tetapi CST itu tidak tahu arti dari kode. Analyzer-lah yang menambahkan makna dengan membangun symbol table, mencocokkan nama, atribut, dan tipe, lalu menandai bagian CST yang tidak konsisten. Kunci deteksinya selalu berupa node tertentu di CST (misalnya `call`, `attribute`, `binary_operator`, atau `return_statement`), sehingga kualitas analisis sangat bergantung pada seberapa jelas informasi tipe yang tersedia di kode.
+Dari perbandingan ini, kami menyimpulkan:
 
-## 4. Grammar DSL EBNF dengan Lark (Cek Tipe Numerik int/float)
+1.  `order.id` dan `product.quantity` hanya terdeteksi oleh checker kami, itu pun hanya sebagai peringatan. Tool jadi melewatkannya karena tipe variabel loop tidak diketahui. Jadi checker kami bisa menandai kemungkinan error, tetapi tidak bisa memastikannya.
+2.  Pada baris 88, mypy menulis `str` dan `int`, sedangkan checker kami menulis `str` dan `float`. Perbedaannya karena mypy memakai tipe awal `total` (`int`, dari `total = 0`), sedangkan checker kami melacak bahwa pada baris 86 `total` sudah menjadi `float`.
+3.  Checker kami hanya memiliki 6 aturan dan dibuat khusus untuk kode ini, jadi tidak selengkap pyflakes atau mypy. Tujuannya untuk memahami cara kerja analisis semantik, bukan untuk menggantikan tool jadi.
+4.  Ada satu kesalahan yang tidak ditangkap tool mana pun, yaitu kesalahan logika di `process_order`: diskon hanya diterapkan kalau `total > 100000`, dan pajak dihitung dari `total` awal, bukan dari harga setelah diskon. Hal seperti ini hanya bisa ditemukan dengan membaca kode atau menguji perilakunya.
 
-### 4.1 Tujuan dan ide singkat
+## 3.7 Kesimpulan
 
-Di praktikum 3 pengecekan tipe dilakukan setelah Tree-sitter menghasilkan CST. Di praktikum ini kami membalik caranya: kami menulis sendiri **grammar** bahasa kecil (DSL) dengan EBNF, lalu memakai interpreter **Lark** untuk mem-parse-nya, dan membuat type checker di atas parse tree Lark. Karena DSL bukan Python, kami memetakan tiap error dari `order_app.py` menjadi satu baris DSL, supaya hasilnya bisa dibandingkan dengan hasil No.3.
+Dari praktikum ini, kami menyimpulkan bahwa CST dari Tree-sitter sudah lengkap untuk struktur kode, tetapi belum tahu arti kodenya. Pengecekan artinya dilakukan oleh analyzer, yaitu dengan membuat symbol table, mencocokkan nama, atribut, dan tipe, lalu menandai bagian yang tidak sesuai. Error dideteksi dari node tertentu di CST (misalnya `call`, `attribute`, `binary_operator`, atau `return_statement`). Hasil analisisnya juga bergantung pada seberapa jelas informasi tipe yang ada di kode.
 
-### 4.2 Grammar EBNF (file grammar.lark)
+# Praktikum 4: Grammar DSL EBNF dengan Lark (Cek Tipe Numerik int/float)
 
-Statement ada dua macam: deklarasi (`int x = ...;`) dan assignment (`x = ...;`). Ekspresi memakai `+ - * /` dengan urutan prioritas: `*` dan `/` lebih kuat dari `+` dan `-`. Prioritas itu dibuat lewat tingkatan aturan `sum` yang memanggil `product`, lalu `product` memanggil `atom`.
+## 4.1 Tujuan dan alur
 
-Yang membuat grammar ini bisa membedakan int dan float ada di level terminal:
-- `FLOAT` berbentuk `angka.angka` dan diberi prioritas 2, supaya `0.11` tidak terbaca sebagai `INT` `0` lalu sisa `.11`.
-- `INT` berupa deretan angka biasa.
-- `TYPE` diberi prioritas 2 dan memakai batas kata (`\b`), supaya nama variabel seperti `interest` tidak terbaca sebagai `int` + `erest`.
+Di praktikum ini kami membuat DSL sederhana untuk menulis aturan pengecekan tipe numerik, lalu aturan itu dipakai untuk memeriksa `order_app.py`. Tahapannya mengikuti slide: Tree-sitter membaca source Python, Lark membaca file aturan `.dsl`, interpreter mengubahnya menjadi objek aturan, lalu evaluator membandingkan keduanya. Hasilnya berupa laporan PASS, FAIL, atau ERROR.
 
-Alias (`-> add`, `-> int_lit`, dan sebagainya) dipakai supaya node di parse tree punya nama yang jelas, dan tanda tanya (`?expr`) membuat aturan yang cuma meneruskan satu anak tidak muncul sebagai node tambahan.
+    order_app.py -> Tree-sitter -> CST -> extractor -> informasi program ----+
+                                                                              +-> evaluator -> laporan
+    numeric.dsl  -> Lark (EBNF) -> parse tree DSL -> interpreter -> aturan ---+
 
-Isi lengkap `grammar.lark`:
+## 4.2 Struktur proyek
 
-```lark
-// Grammar DSL sederhana (EBNF gaya Lark) untuk mengecek tipe numerik int/float
-start: statement+
+    praktikum4_pipeline/
+    |-- main.py              (menghubungkan semua tahap)
+    |-- source/order_app.py
+    |-- treesitter/          parser.py, extractor.py
+    |-- dsl/                 grammar.lark, parser.py, interpreter.py
+    |-- rules/numeric.dsl
+    |-- reports/result.py    (evaluator dan laporan)
+    |-- uji/                 (variasi program untuk pengujian)
 
-?statement: decl
-          | assign
+## 4.3 Ekstraksi informasi dari CST
 
-decl:   TYPE NAME "=" expr ";"
-assign: NAME "=" expr ";"
+`extractor.py` menelusuri CST dan mengumpulkan informasi per fungsi: parameter beserta anotasinya, tipe setiap assignment ke variabel, tipe nilai `return`, operator yang dipakai, dan tipe argumen setiap pemanggilan. Tipe literal diambil dari jenis node (`integer`, `float`, `string`). Untuk operasi hitung, hasilnya `float` kalau salah satu sisi `float` atau operatornya `/`. Kalau tipenya tidak bisa diketahui, disimpan sebagai `None`.
 
-?expr: sum
-?sum: product
-    | sum "+" product   -> add
-    | sum "-" product   -> sub
-?product: atom
-    | product "*" atom  -> mul
-    | product "/" atom  -> div
-?atom: INT              -> int_lit
-     | FLOAT            -> float_lit
-     | STRING           -> str_lit
-     | NAME             -> var
-     | "(" expr ")"
+## 4.4 Grammar DSL
 
-TYPE.2:  /(int|float|str)\b/
-FLOAT.2: /\d+\.\d+/
-INT:     /\d+/
-STRING:  /"[^"]*"/
-NAME:    /[A-Za-z_][A-Za-z0-9_]*/
+Spesifikasi dalam notasi EBNF:
 
-COMMENT: /#[^\n]*/
-%import common.WS
-%ignore WS
-%ignore COMMENT
-```
+    program     = check, { check } ;
+    check       = "CHECK", "FUNCTION", func_name,
+                  requirement, { requirement }, "END" ;
+    requirement = "PARAMETERS", "COUNT", integer
+                | "PARAM", name, "TYPE", type
+                | "VARIABLE", name, "TYPE", type
+                | "CALL", name, "ARG", integer, "TYPE", type
+                | "REQUIRE", "OPERATOR", operator
+                | "REQUIRE", "RETURN"
+                | "RETURN", "TYPE", type ;
+    type        = "int" | "float" ;
+    operator    = "+" | "-" | "*" | "/" ;
 
-### 4.3 Aturan type checker
+Implementasinya di `dsl/grammar.lark`:
 
-| Ekspresi | Tipe hasil |
-| --- | --- |
-| literal `2` | int |
-| literal `0.11` | float |
-| literal `"abc"` | str |
-| `int op int` (`+ - *`) | int |
-| ada `float` di salah satu sisi | float |
-| pembagian `/` | float (mengikuti perilaku Python) |
-| `str + str` | str |
-| `str` dengan angka | error |
+    // Grammar DSL pemeriksaan tipe numerik (EBNF gaya Lark)
+    start: check+
 
-Kecocokan deklarasi: tipe nilai harus sama dengan tipe deklarasi, kecuali `int` boleh masuk ke `float` (contohnya `float price = 7500000;`). Arah sebaliknya, `float` ke `int`, ditolak. Variabel yang dipakai sebelum dideklarasikan dilaporkan sebagai NameError.
+    check: "CHECK" "FUNCTION" FUNC_NAME requirement+ "END"
 
-### 4.4 Hasil
+    ?requirement: "PARAMETERS" "COUNT" INT                  -> param_count
+                | "PARAM" NAME "TYPE" TYPE                  -> param_type
+                | "VARIABLE" NAME "TYPE" TYPE               -> variable_type
+                | "CALL" NAME "ARG" INT "TYPE" TYPE         -> arg_type
+                | "REQUIRE" "OPERATOR" OPERATOR             -> operator
+                | "REQUIRE" "RETURN"                        -> has_return
+                | "RETURN" "TYPE" TYPE                      -> return_type
 
-File `contoh_valid.dsl` menghasilkan 0 temuan. File `contoh_order.dsl` (pemetaan dari order_app.py) menghasilkan:
+    TYPE: "int" | "float"
+    OPERATOR: "+" | "-" | "*" | "/"
+    NAME: /[A-Za-z_][A-Za-z0-9_]*/
+    FUNC_NAME: /[A-Za-z_]\w*(\.[A-Za-z_]\w*)?/
 
-```
-BARIS KOL  PESAN
-8     1    TypeError: 'tax_rate' dideklarasikan float, tetapi nilainya str
-11    1    TypeError: 'counter' bertipe int, tetapi diberi nilai float
-13    15   TypeError: operator + antara str dan float
-14    29   NameError: 'order_status' belum didefinisikan
-15    1    TypeError: 'jumlah' dideklarasikan int, tetapi nilainya float
+    COMMENT: /#[^\n]*/
+    %import common.INT
+    %import common.WS
+    %ignore WS
+    %ignore COMMENT
 
-Total temuan: 5
-```
+## 4.5 Aturan pemeriksaan
 
-File `contoh_sintaks_salah.dsl` (titik koma hilang di baris 1) langsung ditolak oleh parser Lark pada baris 2 kolom 1, tanpa menghasilkan parse tree sama sekali.
+Isi `rules/numeric.dsl`:
 
-### 4.5 Perbandingan dengan hasil No.3 (checker di atas CST Tree-sitter)
+    CHECK FUNCTION Product.__init__
+        PARAM price TYPE float
+    END
+    CHECK FUNCTION Order.add_item
+        PARAM quantity TYPE int
+    END
+    CHECK FUNCTION Order.apply_discount
+        PARAM percentage TYPE float
+        RETURN TYPE float
+    END
+    CHECK FUNCTION Order.calculate_tax
+        PARAM tax_rate TYPE float
+        RETURN TYPE float
+    END
+    CHECK FUNCTION OrderService.process_order
+        CALL calculate_tax ARG 1 TYPE float
+    END
+    CHECK FUNCTION calculate_bulk_price
+        VARIABLE total TYPE int
+        RETURN TYPE float
+    END
+    CHECK FUNCTION main
+        CALL Product ARG 3 TYPE float
+        CALL process_order ARG 2 TYPE float
+    END
 
-**Perbandingan temuan:**
+`int` boleh masuk ke parameter, argumen, atau return bertipe `float`, tetapi `float` tidak boleh masuk ke `int`. Untuk `PARAM`, yang dicek adalah anotasinya harus sama persis.
 
-| Error di order_app.py (No.3) | Aturan No.3 | Padanan di DSL | Terdeteksi? |
-| --- | --- | --- | --- |
-| `"0.11"` ke parameter float | R3 | `float tax_rate = "0.11";` (baris 8) | ya |
-| `total` berubah int ke float | R6 | `counter = counter - 0.5;` (baris 11) | ya |
-| `"Total: " + total` | R4 | `str laporan = label + total;` (baris 13) | ya |
-| `order_status` tak terdefinisi | R1 | `total + order_status` (baris 14) | ya |
-| return str, deklarasi float | R5 | `int jumlah = total * 2;` (baris 15) | ya (versi deklarasi) |
-| `order.id`, `product.quantity` | R2 | tidak ada, DSL tidak punya objek dan atribut | tidak berlaku |
+## 4.6 Parse tree DSL
 
-**Perbandingan cara kerja:**
+Potongan hasil `python main.py --tree`:
 
-| Aspek | Tree-sitter + checker (No.3) | Lark + DSL (No.4) |
-| --- | --- | --- |
-| Siapa yang menulis grammar | sudah disediakan (grammar Python) | kami tulis sendiri (EBNF) |
-| Bentuk pohon | CST lengkap, termasuk token anonim `(` `,` `:` | pohon lebih ringkas, token seperti `=` dan `;` dibuang, node diberi alias |
-| Kalau ada salah sintaks | tetap menghasilkan pohon, ditandai `has_error` | langsung ditolak dengan `UnexpectedInput`, tanpa pohon |
-| Tipe literal | node `integer`, `float`, `string` | terminal `INT`, `FLOAT`, `STRING` |
-| Pengecekan tipe | pass terpisah di atas CST | pass terpisah di atas parse tree |
-| Cakupan | bahasa Python penuh, tapi hanya 6 aturan | hanya bahasa mini, tapi aturan tipenya utuh dan konsisten |
+    start
+      check
+        OrderService.process_order
+        arg_type
+          calculate_tax
+          1
+          float
 
-**Yang kami simpulkan:**
-1. Pembeda `int` dan `float` bisa dibuat langsung di grammar lewat terminal (`INT` dan `FLOAT`). Sisanya, yaitu kecocokan tipe, tetap harus dicek di pass terpisah karena grammar bebas-konteks tidak bisa mengingat tipe variabel.
-2. Di kedua pendekatan, pembagian kerjanya sama: parser menjamin **bentuk**, pengecekan **makna** (tipe dan scope) dilakukan setelah pohon jadi.
-3. Perbedaan paling terasa ada di salah sintaks: Tree-sitter toleran dan tetap memberi pohon, Lark tegas dan menolak.
-4. Keterbatasan DSL kami: tidak ada objek, atribut, fungsi, dan scope bersarang, jadi error seperti `order.id` tidak bisa dibandingkan. Sebaliknya, checker No.3 hanya mencakup 6 aturan dan tidak menangani Python secara umum.
+## 4.7 Interpreter dan evaluator
 
-#### Catatan: baris 88 jadi dua temuan di No.3, tapi satu temuan di DSL
+Interpreter memakai class `Interpreter` dari Lark. Tiap nama method sama dengan nama node di parse tree, dan hasilnya berupa dictionary aturan. Potongan `dsl/interpreter.py`:
 
-Di `order_app.py`, `return "Total: " + total` (baris 88) melanggar dua hal sekaligus: operator `+` antara `str` dan `float` (R4), dan hasilnya `str` padahal fungsi dideklarasikan `-> float` (R5). Checker No.3 tetap menganggap hasil `str + sesuatu` bertipe `str`, jadi R5 ikut muncul di baris yang sama. Hasilnya dua temuan.
+    class RuleInterpreter(Interpreter):
+        def start(self, tree):
+            return [rule for check in tree.children for rule in self.visit(check)]
 
-Di checker DSL, begitu sebuah operator error, tipe ekspresinya dianggap tidak diketahui (`None`) dan pengecekan kecocokan dengan deklarasi dilewati. Tujuannya supaya satu kesalahan tidak dilaporkan dua kali. Kami mengujinya di `contoh_baris88.dsl` (`float hasil = label + total;`) dan hanya mendapat satu temuan, yaitu error operator.
+        def check(self, tree):
+            fungsi = str(tree.children[0])
+            return [{"function": fungsi, **self.visit(r)} for r in tree.children[1:]]
+        def arg_type(self, tree):
+            nama, posisi, t = map(str, tree.children)
+            return {"type": "arg_type", "name": nama, "position": int(posisi), "expected": t}
 
-Ini perbedaan desain, bukan salah satu checker yang keliru. Checker No.3 lebih banyak melaporkan, checker DSL lebih sedikit tetapi tidak menumpuk. Selain itu, R5 di DSL tidak persis sama dengan R5 di Python: DSL tidak punya `return`, jadi padanannya hanya "nilai tidak cocok dengan deklarasi" (`int jumlah = total * 2;`).
+Evaluator di `reports/result.py` menentukan statusnya. FAIL berarti ada tipe yang tidak sesuai, sedangkan ERROR berarti hal yang dicek tidak ditemukan atau tipenya tidak bisa ditentukan.
+
+    def cocok(target, t):
+        return t == target or (target == "float" and t == "int")
+
+
+    def nilai_tipe(target, daftar):
+        """daftar = [(baris, tipe)]. FAIL jika ada yang salah, ERROR jika tidak bisa dipastikan."""
+        for baris, t in daftar:
+            if t and not cocok(target, t):
+                return "FAIL", f"baris {baris}: tipe {t}, seharusnya {target}"
+        if not daftar:
+            return "ERROR", "tidak ditemukan"
+        if all(t is None for _, t in daftar):
+            return "ERROR", "tipe tidak bisa ditentukan"
+        return "PASS", ""
+
+## 4.8 Hasil pada order_app.py
+
+    PASS  Product.__init__: param_type price float
+    PASS  Order.add_item: param_type quantity int
+    PASS  Order.apply_discount: param_type percentage float
+    PASS  Order.apply_discount: return_type float
+    PASS  Order.calculate_tax: param_type tax_rate float
+    PASS  Order.calculate_tax: return_type float
+    FAIL  OrderService.process_order: arg_type calculate_tax 1 float  -> baris 52: tipe str, seharusnya float
+    FAIL  calculate_bulk_price: variable_type total int  -> baris 86: tipe float, seharusnya int
+    FAIL  calculate_bulk_price: return_type float  -> baris 88: tipe str, seharusnya float
+    PASS  main: arg_type Product 3 float
+    PASS  main: arg_type process_order 2 float
+
+    PASS: 8  FAIL: 3  ERROR: 0
+
+![](gambar_laporan/media/image1.png)
+
+Gambar 5. Hasil pemeriksaan order_app.py
+
+Dari 11 aturan, 8 PASS dan 3 FAIL. Ketiga FAIL itu ada di baris 52 (`"0.11"` dikirim sebagai `tax_rate`), baris 86 (`total` berubah dari `int` ke `float`), dan baris 88 (return berupa `str`, padahal seharusnya `float`).
+
+## 4.9 Pengujian
+
+Sesuai slide, kami menguji empat variasi program (benar, operator salah, return hilang, parameter salah) dan satu DSL yang salah.
+
+| Variasi                | Hasil                   |
+|------------------------|-------------------------|
+| Program benar          | 4 PASS                  |
+| Operator \* diganti +  | 3 PASS, 1 FAIL          |
+| Return dihapus         | 2 PASS, 1 FAIL, 1 ERROR |
+| Satu parameter dihapus | 3 PASS, 1 FAIL          |
+| DSL memakai tipe str   | SYNTAX ERROR baris 2    |
+
+![](gambar_laporan/media/image2.png)
+
+Gambar 6. Hasil pengujian variasi program dan DSL salah
+
+## 4.10 Perbandingan dengan hasil No.3
+
+| Temuan di No.3                    | Hasil No.4                | Keterangan                            |
+|-----------------------------------|---------------------------|---------------------------------------|
+| R3, baris 52                      | FAIL                      | Sama-sama terdeteksi                  |
+| R6, baris 86                      | FAIL                      | Lewat aturan VARIABLE                 |
+| R5, baris 88                      | FAIL                      | Lewat aturan RETURN TYPE              |
+| R4, baris 88                      | Tidak dilaporkan terpisah | Terlihat dari return yang bertipe str |
+| R1, order_status (baris 73)       | Tidak dicek               | Bukan soal tipe numerik               |
+| R2, order.id dan product.quantity | Tidak dicek               | Bukan soal tipe numerik               |
+
+| Aspek               | No.3 (checker.py)                | No.4 (DSL + Lark)                                        |
+|---------------------|----------------------------------|----------------------------------------------------------|
+| Letak aturan        | Ditulis langsung di kode Python  | Ditulis di file .dsl                                     |
+| Menambah pengecekan | Mengubah checker                 | Cukup menambah baris DSL, selama jenisnya sudah didukung |
+| Cakupan             | Memeriksa seluruh fungsi (R1-R6) | Hanya yang disebut di aturan                             |
+| Hasil               | Daftar temuan                    | PASS, FAIL, ERROR per aturan                             |
+
+## 4.11 Kesimpulan
+
+Dengan DSL, aturan pengecekan jadi terpisah dari program pemeriksanya dan lebih mudah dibaca. Lark hanya mem-parse file aturan, sedangkan kode Python yang diperiksa tetap dibaca oleh Tree-sitter. Kekurangannya, error yang tidak ditulis aturannya tidak akan ketahuan. Inferensi tipenya juga masih sederhana: tipe yang tidak diketahui (misalnya `product.price` dari `list` tanpa tipe elemen) dilewati kalau ada nilai lain yang tipenya jelas.
