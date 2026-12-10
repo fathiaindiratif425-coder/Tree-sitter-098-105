@@ -1,0 +1,29 @@
+== benar
+PASS  calculate_area: param_count 2
+PASS  calculate_area: operator *
+PASS  calculate_area: has_return
+PASS  calculate_area: return_type float
+
+PASS: 4  FAIL: 0  ERROR: 0
+== operator_salah
+PASS  calculate_area: param_count 2
+FAIL  calculate_area: operator *  -> operator tidak dipakai
+PASS  calculate_area: has_return
+PASS  calculate_area: return_type float
+
+PASS: 3  FAIL: 1  ERROR: 0
+== return_hilang
+PASS  calculate_area: param_count 2
+PASS  calculate_area: operator *
+FAIL  calculate_area: has_return  -> tidak ada return
+ERROR calculate_area: return_type float  -> tidak ditemukan
+
+PASS: 2  FAIL: 1  ERROR: 1
+== parameter_salah
+FAIL  calculate_area: param_count 2  -> jumlah parameter 1
+PASS  calculate_area: operator *
+PASS  calculate_area: has_return
+PASS  calculate_area: return_type float
+
+PASS: 3  FAIL: 1  ERROR: 0
+SYNTAX ERROR pada DSL, baris 2, kolom 23

@@ -1,0 +1,13 @@
+PASS  Product.__init__: param_type price float
+PASS  Order.add_item: param_type quantity int
+PASS  Order.apply_discount: param_type percentage float
+PASS  Order.apply_discount: return_type float
+PASS  Order.calculate_tax: param_type tax_rate float
+PASS  Order.calculate_tax: return_type float
+FAIL  OrderService.process_order: arg_type calculate_tax 1 float  -> baris 52: tipe str, seharusnya float
+FAIL  calculate_bulk_price: variable_type total int  -> baris 86: tipe float, seharusnya int
+FAIL  calculate_bulk_price: return_type float  -> baris 88: tipe str, seharusnya float
+PASS  main: arg_type Product 3 float
+PASS  main: arg_type process_order 2 float
+
+PASS: 8  FAIL: 3  ERROR: 0

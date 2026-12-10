@@ -8,7 +8,7 @@ Objek: `order_app.py` (Aplikasi Manajemen Order). Kode lolos sintaks, tetapi pun
 | --- | --- | --- |
 | 1-2 | Parse tree Tree-sitter dan derivasi parameter | `parse_order.py`, `param.py`, `hasil_sexp.txt`, `hasil_cst.txt`, `hasil_param.txt` |
 | 3 | Code analyzer (pyflakes, mypy, dan checker buatan sendiri di atas CST) | `analyzer/` |
-| 4 | Grammar EBNF dan type checker dengan Lark | `praktikum4_lark/` |
+| 4 | Pipeline Tree-sitter + DSL Lark (cek tipe int/float) | `praktikum4_pipeline/` |
 
 Dokumen yang dikumpulkan: `dokumen_final.md`
 
@@ -19,7 +19,7 @@ Dokumen yang dikumpulkan: `dokumen_final.md`
     python praktikum/param.py praktikum/order_app.py
     pyflakes praktikum/order_app.py
     mypy --check-untyped-defs praktikum/order_app.py
-    cd praktikum/praktikum4_lark && python checker_lark.py contoh_order.dsl
+    cd praktikum/praktikum4_pipeline && python main.py
 
 Cara menjalankan `analyzer/checker.py` (dari root repo, venv aktif; harus dari root karena `symbols.py` membaca `praktikum/order_app.py` secara relatif):
 

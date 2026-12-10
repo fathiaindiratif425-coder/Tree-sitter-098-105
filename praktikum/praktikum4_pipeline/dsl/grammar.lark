@@ -1,0 +1,23 @@
+// Grammar DSL pemeriksaan tipe numerik (EBNF gaya Lark)
+start: check+
+
+check: "CHECK" "FUNCTION" FUNC_NAME requirement+ "END"
+
+?requirement: "PARAMETERS" "COUNT" INT                  -> param_count
+            | "PARAM" NAME "TYPE" TYPE                  -> param_type
+            | "VARIABLE" NAME "TYPE" TYPE               -> variable_type
+            | "CALL" NAME "ARG" INT "TYPE" TYPE         -> arg_type
+            | "REQUIRE" "OPERATOR" OPERATOR             -> operator
+            | "REQUIRE" "RETURN"                        -> has_return
+            | "RETURN" "TYPE" TYPE                      -> return_type
+
+TYPE: "int" | "float"
+OPERATOR: "+" | "-" | "*" | "/"
+NAME: /[A-Za-z_][A-Za-z0-9_]*/
+FUNC_NAME: /[A-Za-z_]\w*(\.[A-Za-z_]\w*)?/
+
+COMMENT: /#[^\n]*/
+%import common.INT
+%import common.WS
+%ignore WS
+%ignore COMMENT
